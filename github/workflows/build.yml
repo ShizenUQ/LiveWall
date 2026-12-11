@@ -1,0 +1,45 @@
+name: Build APK from zip
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Unzip project
+        run: |
+          shopt -s nullglob nocaseglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then
+            echo "::error::Put exactly one .zip in the repository (found ${#zips[@]})."
+            exit 1
+          fi
+          unzip -q "${zips[0]}" -d unzipped
+          settings=$(find unzipped -name settings.gradle -not -path '*/__MACOSX/*' -print -quit)
+          if [ -z "$settings" ]; then
+            echo "::error::No settings.gradle found inside the zip."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$settings")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" :app:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LiveWall-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
