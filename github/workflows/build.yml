@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+env:
+  ZIP_FILE: LiveWall.zip   # must match your uploaded file name exactly
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,13 +15,12 @@ jobs:
 
       - name: Unzip project
         run: |
-          shopt -s nullglob nocaseglob
-          zips=(*.zip)
-          if [ ${#zips[@]} -ne 1 ]; then
-            echo "::error::Put exactly one .zip in the repository (found ${#zips[@]})."
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::$ZIP_FILE not found. Files in the repository are listed below."
+            ls -la
             exit 1
           fi
-          unzip -q "${zips[0]}" -d unzipped
+          unzip -q "$ZIP_FILE" -d unzipped
           settings=$(find unzipped -name settings.gradle -not -path '*/__MACOSX/*' -print -quit)
           if [ -z "$settings" ]; then
             echo "::error::No settings.gradle found inside the zip."
